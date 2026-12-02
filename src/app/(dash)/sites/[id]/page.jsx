@@ -1,9 +1,10 @@
 import BarList from '@/components/BarList';
+import CustomRange from '@/components/CustomRange';
 import { notFound } from 'next/navigation';
 import VisitorsChart from '@/components/VisitorsChart';
 import { requireUser } from '@/lib/auth';
 import { getSite } from '@/lib/sites';
-import { overview, rangeFromParam, RANGES } from '@/lib/stats';
+import { dayIn, overview, rangeFromParam, RANGES } from '@/lib/stats';
 import { countryName, duration, num } from '@/lib/format';
 
 export const dynamic = 'force-dynamic';
@@ -31,11 +32,13 @@ function Card({ title, children, right }) {
 
 export default async function Overview({ params, searchParams }) {
   const { id } = await params;
-  const { range: r } = await searchParams;
+  const { range: r, from, to } = await searchParams;
   const user = await requireUser();
   const site = await getSite(id, user._id);
   if (!site) notFound();
-  const range = rangeFromParam(r);
+  const timeZone = site.timezone || process.env.DEFAULT_TIMEZONE || 'UTC';
+  const range = rangeFromParam(r, from, to, timeZone);
+  const today = dayIn(timeZone);
   const d = await overview(site, range);
   const { now, prev } = d;
 
@@ -43,9 +46,7 @@ export default async function Overview({ params, searchParams }) {
     { label: 'Visitors', value: num(now.visitors), n: now.visitors, p: prev.visitors },
     { label: 'Visits', value: num(now.sessions), n: now.sessions, p: prev.sessions },
     { label: 'Page views', value: num(now.pageviews), n: now.pageviews, p: prev.pageviews },
-    { label: 'Left after 1 page', value: now.bounce == null ? '–' : `${now.bounce}%`, n: now.bounce, p: prev.bounce, lowerIsBetter: true },
-    { label: 'Time on page', value: duration(now.seconds), n: now.seconds, p: prev.seconds },
-    { label: 'Scrolled down', value: now.scroll == null ? '–' : `${now.scroll}%`, n: now.scroll, p: prev.scroll },
+    { label: 'Avg. time on site', value: duration(now.visitSeconds), n: now.visitSeconds, p: prev.visitSeconds },
   ];
 
   const noData = !site.lastEventAt;
@@ -53,11 +54,19 @@ export default async function Overview({ params, searchParams }) {
   return (
     <>
       <div className="row" style={{ justifyContent: 'space-between', marginBottom: 14 }}>
-        <nav className="seg" aria-label="Date range">
-          {RANGES.map((x) => (
-            <a key={x.value} href={`?range=${x.value}`} aria-current={String(range.days) === x.value ? 'true' : undefined}>{x.label}</a>
-          ))}
-        </nav>
+        <div className="rangeBar">
+          <nav className="seg" aria-label="Date range">
+            {RANGES.map((x) => (
+              <a key={x.value} href={`?range=${x.value}`} aria-current={!range.custom && String(range.days) === x.value ? 'true' : undefined}>{x.label}</a>
+            ))}
+          </nav>
+          <CustomRange
+            active={!!range.custom}
+            start={range.custom ? range.start : dayIn(timeZone, range.from)}
+            end={range.custom ? range.end : today}
+            today={today}
+          />
+        </div>
         <span className="live"><span className={`dot${d.live ? ' on' : ''}`} />{d.live} on the site now</span>
       </div>
 
@@ -84,7 +93,7 @@ export default async function Overview({ params, searchParams }) {
 
       {d.goals.length > 0 && (
         <div className="full">
-          <Card title="Goals" right={<a className="small muted" href={`/sites/${id}/settings#goals`}>Edit goals</a>}>
+          <Card title="Goals">
             <div className="goalList">
               {d.goals.map((g) => (
                 <div key={g.line} className="goal">

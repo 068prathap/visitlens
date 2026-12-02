@@ -5,33 +5,59 @@
   if (!site) return;
   var api = (s.getAttribute('data-api') || new URL(s.src).origin) + '/api/collect';
   var useStorage = s.getAttribute('data-storage') !== 'none';
-  if (navigator.webdriver && !/[?&]fp_test=1/.test(location.search)) return;
+  if (navigator.webdriver && !/[?&]vl_test=1/.test(location.search)) return;
+
+  var AWAY = 30 * 60 * 1000;
 
   function rid() {
     return Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
   }
-  function store(key, ttlMs) {
+  function visitorId() {
     if (!useStorage) return '';
     try {
-      var raw = localStorage.getItem(key);
-      var now = Date.now();
-      if (raw) {
-        var p = raw.split('|');
-        if (!ttlMs || now - +p[1] < ttlMs) {
-          localStorage.setItem(key, p[0] + '|' + now);
-          return p[0];
-        }
+      var id = localStorage.getItem('_vl_v');
+      if (!id) {
+        id = rid();
+        localStorage.setItem('_vl_v', id);
       }
-      var id = rid();
-      localStorage.setItem(key, id + '|' + now);
       return id;
     } catch (e) {
       return '';
     }
   }
 
-  var visitor = store('_fp_v', 0);
-  var session = store('_fp_s', 30 * 60 * 1000) || rid();
+  var visitor = visitorId();
+  var session = '', lastActive = 0, lastSaved = 0, pageSession = '';
+
+  function readSession() {
+    if (!useStorage) return;
+    try {
+      var p = (localStorage.getItem('_vl_s') || '').split('|');
+      if (p[0] && +p[1] >= lastActive) {
+        session = p[0];
+        lastActive = +p[1];
+      }
+    } catch (e) {}
+  }
+  function saveSession(now, force) {
+    lastActive = now;
+    if (!useStorage || (!force && now - lastSaved < 15000)) return;
+    lastSaved = now;
+    try {
+      localStorage.setItem('_vl_s', session + '|' + now);
+    } catch (e) {}
+  }
+  function keepSession() {
+    var now = Date.now();
+    readSession();
+    if (!session || now - lastActive >= AWAY) {
+      session = rid();
+      saveSession(now, true);
+    } else {
+      saveSession(now);
+    }
+  }
+
   var utm = {};
   (function () {
     var q = new URLSearchParams(location.search);
@@ -52,7 +78,7 @@
 
   function send(type, extra) {
     var body = {
-      s: site, t: type, v: visitor, ss: session,
+      s: site, t: type, v: visitor, ss: useStorage ? session : '',
       p: location.pathname, ti: document.title.slice(0, 200), w: window.innerWidth, pid: pageId,
     };
     if (type === 'pageview' && firstView) {
@@ -78,6 +104,8 @@
     if (p > maxScroll) maxScroll = p;
   }
   function startPage() {
+    keepSession();
+    pageSession = session;
     pagePath = location.pathname;
     pageId = rid();
     visibleMs = 0;
@@ -92,20 +120,38 @@
     if (visibleSince) visibleMs += Date.now() - visibleSince;
     visibleSince = 0;
     leaveSent = true;
-    send('leave', { p: pagePath, sec: Math.round(visibleMs / 1000), sc: maxScroll });
+    send('leave', { p: pagePath, sec: Math.round(visibleMs / 1000), sc: maxScroll, ss: useStorage ? pageSession : '' });
   }
+  function stillHere() {
+    keepSession();
+    if (session !== pageSession) {
+      leave();
+      startPage();
+    }
+  }
+
   window.addEventListener('scroll', onScroll, { passive: true });
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'hidden') {
       leave();
-    } else if (leaveSent) {
-      leaveSent = false;
-      visibleSince = Date.now();
-    } else {
-      visibleSince = Date.now();
+      return;
     }
+    leaveSent = false;
+    visibleSince = Date.now();
+    stillHere();
   });
   window.addEventListener('pagehide', leave);
+
+  var lastBeat = Date.now();
+  setInterval(function () {
+    var now = Date.now();
+    if (now - lastBeat > 3 * 60 * 1000 && visibleSince) {
+      visibleMs += Math.max(0, lastBeat - visibleSince);
+      visibleSince = now;
+    }
+    lastBeat = now;
+    if (document.visibilityState === 'visible') stillHere();
+  }, 60 * 1000);
 
   function onRoute() {
     var now = location.pathname + location.search;
@@ -131,17 +177,20 @@
     label = label.replace(/\s+/g, ' ').trim().slice(0, 80);
     var href = el.tagName === 'A' ? el.href : '';
     if (!label && !href) return;
+    stillHere();
     send('click', { l: label, h: href.slice(0, 300) });
   }, true);
 
   document.addEventListener('submit', function (ev) {
     var f = ev.target;
     var label = f.getAttribute('data-track') || f.getAttribute('name') || f.id || f.getAttribute('action') || 'form';
+    stillHere();
     send('form', { l: String(label).slice(0, 80) });
   }, true);
 
   window.visitlens = {
     track: function (name, props) {
+      stillHere();
       send('custom', { l: String(name).slice(0, 80), h: props && props.label ? String(props.label).slice(0, 300) : '' });
     },
   };

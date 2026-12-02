@@ -82,7 +82,7 @@ code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-si
 .linkBtn:hover { color: var(--text); text-decoration: underline; }
 
 label { display: block; font-weight: 550; margin: 0 0 6px; }
-input[type='text'], input[type='email'], input[type='password'], textarea, select {
+input[type='text'], input[type='email'], input[type='password'], input[type='date'], textarea, select {
   width: 100%; height: 38px; padding: 0 12px; border: 1px solid var(--border); border-radius: 8px;
   background: var(--surface); color: var(--text); font: inherit;
 }
@@ -138,9 +138,18 @@ input:focus-visible, textarea:focus-visible, select:focus-visible, .btn:focus-vi
 .seg { display: inline-flex; background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 2px; }
 .seg a { padding: 4px 10px; border-radius: 6px; text-decoration: none; color: var(--text-2); font-weight: 550; font-size: 13px; white-space: nowrap; }
 .seg a[aria-current='true'] { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgb(0 0 0 / 8%); }
+.rangeBar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.customRange { position: relative; display: flex; }
+.customRange > button {
+  padding: 6px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2);
+  color: var(--text-2); font: inherit; font-weight: 550; font-size: 13px; white-space: nowrap; cursor: pointer;
+}
+.customRange > button[aria-current='true'] { background: var(--surface); color: var(--text); border-color: var(--accent); }
+.rangePop { position: absolute; top: calc(100% + 6px); left: 0; z-index: 20; width: 240px; max-width: calc(100vw - 32px); padding: 14px; display: grid; gap: 10px; box-shadow: 0 6px 20px rgb(0 0 0 / 12%); }
+.rangePop label { margin: 0; font-size: 13px; display: grid; gap: 4px; }
 .live { display: inline-flex; align-items: center; color: var(--text-2); font-size: 13px; }
 
-.kpis { display: grid; grid-template-columns: repeat(6, 1fr); border-bottom: 1px solid var(--border); }
+.kpis { display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: 1px solid var(--border); }
 .kpi { padding: 14px 16px; border-right: 1px solid var(--border); min-width: 0; }
 .kpi:last-child { border-right: 0; }
 .kpi .label { color: var(--text-2); font-size: 12.5px; font-weight: 550; }
@@ -148,17 +157,13 @@ input:focus-visible, textarea:focus-visible, select:focus-visible, .btn:focus-vi
 .kpi .delta { font-size: 12px; font-weight: 600; color: var(--muted); }
 .kpi .delta.up { color: var(--good); }
 .kpi .delta.down { color: var(--bad); }
-@media (max-width: 1000px) {
-  .kpis { grid-template-columns: repeat(3, 1fr); }
-  .kpi:nth-child(3n) { border-right: 0; }
-  .kpi:nth-child(-n + 3) { border-bottom: 1px solid var(--border); }
-}
 @media (max-width: 520px) {
   .kpis { grid-template-columns: repeat(2, 1fr); }
   .kpi { border-right: 1px solid var(--border) !important; border-bottom: 1px solid var(--border); }
   .kpi:nth-child(2n) { border-right: 0 !important; }
-  .kpi:nth-last-child(-n + 2) { border-bottom: 0; }
+  .kpi:last-child, .kpi:nth-last-child(2):nth-child(odd) { border-bottom: 0; }
   .kpi .value { font-size: 20px; }
+  .kpi:last-child:nth-child(odd) { grid-column: span 2; border-right: 0 !important; }
 }
 
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }

@@ -26,15 +26,6 @@ export default function SettingsForm({ site, timezones }) {
         </select>
         <p className="hint">Charts start each day at midnight in this time zone.</p>
       </div>
-      <div className="field" id="goals">
-        <label htmlFor="goalsText">Goals</label>
-        <textarea id="goalsText" name="goals" defaultValue={site.goals} placeholder={'click:Book a demo\npage:/thank-you/\nform:*'} />
-        <p className="hint">
-          One per line. <code>click:Book a demo</code> = clicked a button or link with that text.{' '}
-          <code>page:/pricing/</code> = opened that page (<code>page:/blog/*</code> for a whole section).{' '}
-          <code>form:*</code> = sent any form. <code>custom:Signed up</code> = your own event.
-        </p>
-      </div>
       <div className="row">
         <button className="btn primary" type="submit" disabled={pending}>{pending ? 'Saving…' : 'Save'}</button>
         {state?.ok && !pending && <span className="saved">Saved</span>}

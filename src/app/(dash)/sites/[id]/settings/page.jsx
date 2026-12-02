@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
 import CopyButton from '@/components/CopyButton';
+import DeleteSite from '@/components/DeleteSite';
 import SettingsForm from '@/components/SettingsForm';
-import { removeSite } from '@/app/(dash)/actions';
 import { requireUser } from '@/lib/auth';
 import { appOrigin } from '@/lib/origin';
 import { getSite, snippet } from '@/lib/sites';
@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic';
 
 export default async function Settings({ params, searchParams }) {
   const { id } = await params;
-  const { new: isNew, confirm } = await searchParams;
+  const { new: isNew } = await searchParams;
   const user = await requireUser();
   const site = await getSite(id, user._id);
   if (!site) notFound();
@@ -48,18 +48,7 @@ export default async function Settings({ params, searchParams }) {
       <section className="card">
         <h2>Delete site</h2>
         <p>Deletes this site and all its visitor data. This cannot be undone.</p>
-        <form action={removeSite} className="row">
-          <input type="hidden" name="id" value={site._id} />
-          {confirm ? (
-            <>
-              <input type="hidden" name="confirm" value="delete" />
-              <button className="btn danger" type="submit">Yes, delete {site.domain}</button>
-              <a className="btn" href={`/sites/${id}/settings`}>Cancel</a>
-            </>
-          ) : (
-            <button className="btn danger" type="submit">Delete site</button>
-          )}
-        </form>
+        <DeleteSite id={site._id} domain={site.domain} />
       </section>
     </div>
   );

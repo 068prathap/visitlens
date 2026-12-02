@@ -8,7 +8,40 @@ export const RANGES = [
   { value: '90', label: '90 days' },
 ];
 
-export function rangeFromParam(r) {
+const MAX_DAYS = 400;
+const isDay = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || '') && !Number.isNaN(Date.parse(s));
+const addDays = (s, n) => new Date(Date.parse(s) + n * DAY).toISOString().slice(0, 10);
+
+function offsetMinutes(timeZone, date) {
+  const name = new Intl.DateTimeFormat('en', { timeZone, timeZoneName: 'longOffset' })
+    .formatToParts(date)
+    .find((p) => p.type === 'timeZoneName').value;
+  const m = name.match(/([+-])(\d{2}):(\d{2})/);
+  return m ? (m[1] === '-' ? -1 : 1) * (+m[2] * 60 + +m[3]) : 0;
+}
+
+function midnight(day, timeZone) {
+  const utc = Date.parse(day);
+  const first = utc - offsetMinutes(timeZone, new Date(utc)) * 60000;
+  return new Date(utc - offsetMinutes(timeZone, new Date(first)) * 60000);
+}
+
+export function dayIn(timeZone, date = new Date()) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
+}
+
+export function rangeFromParam(r, start, end, timeZone = 'UTC') {
+  if (isDay(start) && isDay(end)) {
+    const today = dayIn(timeZone);
+    if (start > end) [start, end] = [end, start];
+    if (end > today) end = today;
+    if (start > end) start = end;
+    if (Date.parse(end) - Date.parse(start) >= MAX_DAYS * DAY) start = addDays(end, 1 - MAX_DAYS);
+    const days = Math.round((Date.parse(end) - Date.parse(start)) / DAY) + 1;
+    const from = midnight(start, timeZone);
+    const to = midnight(addDays(end, 1), timeZone);
+    return { custom: true, start, end, days, from, to, prevFrom: new Date(from - (to - from)) };
+  }
   const days = [1, 7, 30, 90].includes(+r) ? +r : 7;
   const to = new Date();
   return { days, from: new Date(to - days * DAY), to, prevFrom: new Date(to - 2 * days * DAY) };
@@ -55,29 +88,23 @@ async function kpis(events, siteId, from, to) {
         $facet: {
           pageviews: [{ $match: { type: 'pageview' } }, { $count: 'n' }],
           visitors: [{ $match: { type: 'pageview' } }, { $group: { _id: '$visitorId' } }, { $count: 'n' }],
-          sessions: [
-            { $match: { type: 'pageview' } },
-            { $group: { _id: '$sessionId', n: { $sum: 1 } } },
-            { $group: { _id: null, n: { $sum: 1 }, bounced: { $sum: { $cond: [{ $eq: ['$n', 1] }, 1, 0] } } } },
-          ],
-          engagement: [
+          sessions: [{ $match: { type: 'pageview' } }, { $group: { _id: '$sessionId' } }, { $count: 'n' }],
+          visitTime: [
             { $match: { type: 'leave', seconds: { $gt: 0 } } },
-            ...perPageView,
-            { $group: { _id: null, seconds: { $avg: '$seconds' }, scroll: { $avg: '$scroll' } } },
+            { $group: { _id: { $ifNull: ['$pageId', '$_id'] }, sessionId: { $first: '$sessionId' }, seconds: { $max: '$seconds' } } },
+            { $group: { _id: '$sessionId', seconds: { $sum: '$seconds' } } },
+            { $group: { _id: null, seconds: { $avg: '$seconds' } } },
           ],
         },
       },
     ])
     .toArray();
-  const s = r.sessions[0];
-  const e = r.engagement[0];
+  const t = r.visitTime[0];
   return {
     visitors: sizeOf(r.visitors),
-    sessions: s?.n || 0,
+    sessions: sizeOf(r.sessions),
     pageviews: sizeOf(r.pageviews),
-    bounce: s?.n ? Math.round((s.bounced / s.n) * 100) : null,
-    seconds: e ? Math.round(e.seconds) : null,
-    scroll: e ? Math.round(e.scroll) : null,
+    visitSeconds: t ? Math.round(t.seconds) : null,
   };
 }
 
@@ -204,7 +231,7 @@ export async function overview(site, range) {
     ]);
 
   const byKey = Object.fromEntries(seriesRows.map((r) => [r._id, r]));
-  const series = bucketKeys(days, to, timeZone).map((key) => ({
+  const series = bucketKeys(days, new Date(to - 1), timeZone).map((key) => ({
     key,
     visitors: byKey[key]?.visitors || 0,
     pageviews: byKey[key]?.pageviews || 0,

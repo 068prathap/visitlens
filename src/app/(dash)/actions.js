@@ -4,7 +4,6 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { endSession, requireUser } from '@/lib/auth';
 import { cleanDomain, createSite, deleteSite, getSite, updateSite } from '@/lib/sites';
-import { parseGoals } from '@/lib/stats';
 
 function validTz(tz) {
   try {
@@ -31,14 +30,10 @@ export async function saveSettings(_, formData) {
   if (!domain) return { error: 'Enter a domain like example.com' };
   const timezone = validTz(String(formData.get('timezone') || '').trim());
   if (!timezone) return { error: 'Unknown time zone. Use a name like Asia/Kolkata or America/New_York' };
-  const goalsText = String(formData.get('goals') || '');
-  const bad = goalsText.split('\n').map((l) => l.trim()).filter(Boolean).filter((l) => !parseGoals(l).length);
-  if (bad.length) return { error: `These goal lines are not valid: ${bad.join(', ')}` };
   await updateSite(id, user._id, {
     name: String(formData.get('name') || domain).trim().slice(0, 60),
     domain,
     timezone,
-    goals: goalsText.trim(),
   });
   revalidatePath(`/sites/${id}`, 'layout');
   return { ok: Date.now() };
@@ -47,7 +42,7 @@ export async function saveSettings(_, formData) {
 export async function removeSite(formData) {
   const user = await requireUser();
   const id = String(formData.get('id'));
-  if (formData.get('confirm') !== 'delete') redirect(`/sites/${id}/settings?confirm=1`);
+  if (formData.get('confirm') !== 'delete') redirect(`/sites/${id}/settings`);
   await deleteSite(id, user._id);
   redirect('/');
 }

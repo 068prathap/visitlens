@@ -1,1 +1,1 @@
-export const COOKIE = 'fp_session';
+export const COOKIE = 'vl_session';
