@@ -116,8 +116,8 @@ export default async function Overview({ params, searchParams }) {
                     <th>Page</th>
                     <th className="num">Views</th>
                     <th className="num hideSm">Visitors</th>
-                    <th className="num">Time on page</th>
-                    <th className="num hideSm">Scrolled</th>
+                    <th className="num">Avg. time on page</th>
+                    <th className="num hideSm">Avg. scrolled</th>
                   </tr>
                 </thead>
                 <tbody>
