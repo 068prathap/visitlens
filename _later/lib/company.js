@@ -1,7 +1,12 @@
+import crypto from 'node:crypto';
 import { db } from './db';
-import { hashIp, isPrivateIp } from './visitor';
+import { isPrivateIp } from './visitor';
 
 const CACHE_MS = 30 * 24 * 3600 * 1000;
+
+function hashIp(ip) {
+  return crypto.createHmac('sha256', process.env.AUTH_SECRET || 'dev-secret').update('ip:' + ip).digest('hex').slice(0, 32);
+}
 
 const NOT_A_COMPANY = /telecom|telecommunication|communications?\b|broadband|cable|wireless|mobile|cellular|internet service|\bisp\b|fiber|fibre|net(work)?s? (ltd|llc|inc)|airtel|jio|reliance|bsnl|vodafone|vi india|act fibernet|hathway|comcast|verizon|at&t|t-mobile|charter|spectrum|cox |frontier|centurylink|lumen|orange|telefonica|deutsche telekom|bt |sky |virgin|rogers|bell canada|telstra|optus|singtel|starhub|amazon|aws|google|microsoft|azure|digitalocean|linode|akamai|ovh|hetzner|cloudflare|fastly|oracle cloud|alibaba|tencent|vultr|leaseweb|choopa|m247|datacamp|nordvpn|expressvpn|private internet access|proton|mullvad|zscaler|hosting|data ?cent(er|re)|colocation|servers?\b/i;
 

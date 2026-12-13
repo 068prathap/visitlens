@@ -50,10 +50,6 @@ export function isPrivateIp(ip) {
 
 const secret = () => process.env.AUTH_SECRET || 'dev-secret';
 
-export function hashIp(ip) {
-  return crypto.createHmac('sha256', secret()).update('ip:' + ip).digest('hex').slice(0, 32);
-}
-
 export function dailyVisitorId(siteId, ip, ua) {
   const day = new Date().toISOString().slice(0, 10);
   return 'd_' + crypto.createHmac('sha256', secret()).update([siteId, ip, ua, day].join('|')).digest('hex').slice(0, 20);
